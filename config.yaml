@@ -1,0 +1,8 @@
+market: US
+benchmark: URTH        # ETF utilisé comme proxy du MSCI World
+monthly_budget_eur: 0
+watchlist_max: 20
+analyses_per_day_max: 5
+screen_filter: >-
+  composite_rank >= 80 AND piotroski_f >= 6
+  AND montier_c <= 2 AND zmijewski_score < 0
