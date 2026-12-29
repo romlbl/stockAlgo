@@ -49,3 +49,11 @@ class Task(Base):
     status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class ScreenRun(Base):
+    __tablename__ = "screen_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_at: Mapped[datetime] = mapped_column(default=now)
+    query: Mapped[str] = mapped_column(Text)
+    tickers: Mapped[str] = mapped_column(Text)  # liste JSON

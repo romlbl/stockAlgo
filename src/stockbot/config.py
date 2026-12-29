@@ -14,6 +14,9 @@ class Config(BaseModel):
     watchlist_max: int = Field(gt=0)
     analyses_per_day_max: int = Field(gt=0)
     screen_filter: str
+    crible_data_url: str
+    min_dollar_volume: float = Field(ge=0)
+    max_price_age_days: int = Field(gt=0)
 
 
 def load_config(path: str | Path = "config.yaml") -> Config:
