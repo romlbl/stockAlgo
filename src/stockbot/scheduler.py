@@ -9,9 +9,10 @@ from stockbot.db.models import Task
 from stockbot.db.session import make_engine
 from stockbot.logs import setup_logging
 from stockbot.screening.run import main as screen
+from stockbot.sources.sec import main as collect
 
 log = logging.getLogger(__name__)
-HANDLERS = {"screen": screen}
+HANDLERS = {"screen": screen, "collect": collect}
 
 
 def enqueue(engine: Engine, kind: str) -> None:
@@ -49,8 +50,11 @@ def main() -> None:
     engine = make_engine()
     recover(engine)
     enqueue(engine, "screen")  # un premier passage au démarrage
+    enqueue(engine, "collect")  # traité après le crible
     scheduler = BlockingScheduler(timezone="UTC")
     scheduler.add_job(enqueue, "cron", hour=6, args=[engine, "screen"],
+                      misfire_grace_time=3600, coalesce=True)
+    scheduler.add_job(enqueue, "cron", hour="7,13,19,23", args=[engine, "collect"],
                       misfire_grace_time=3600, coalesce=True)
     scheduler.add_job(run_pending, "interval", seconds=10, args=[engine])
     log.info("Worker démarré, crible chaque jour à 6 h UTC")

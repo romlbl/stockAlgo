@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 from sqlalchemy import select
 
-from stockbot.db.models import Company, Task, WatchlistEntry
+from stockbot.db.models import Company, Document, Task, WatchlistEntry
 from stockbot.db.session import make_engine
 from stockbot.scheduler import enqueue
 
@@ -23,6 +23,9 @@ st.title("stockbot")
 if st.button("Lancer le crible maintenant"):
     enqueue(engine, "screen")
     st.success("Demande enregistrée, le worker la traite dans les 10 secondes.")
+if st.button("Collecter les documents"):
+    enqueue(engine, "collect")
+    st.success("Demande enregistrée.")
 st.button("Actualiser")
 
 st.header("Liste de surveillance")
@@ -32,6 +35,15 @@ table(
     .join(WatchlistEntry, WatchlistEntry.company_id == Company.id)
     .where(WatchlistEntry.removed_at.is_(None))
     .order_by(Company.ticker)
+)
+
+st.header("Derniers documents")
+table(
+    select(Company.ticker, Document.source, Document.published_at.label("publié le (UTC)"),
+           Document.url.label("lien"))
+    .join(Company, Company.id == Document.company_id)
+    .order_by(Document.published_at.desc())
+    .limit(50)
 )
 
 columns = [Task.created_at.label("créée le (UTC)"), Task.kind.label("tâche"), Task.status.label("état")]
