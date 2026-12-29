@@ -1,0 +1,22 @@
+name: stockbot
+
+x-bot: &bot
+  build: .
+  image: stockbot:local
+  user: "1000:1000"
+  env_file: .env
+  volumes:
+    - ./data:/app/data
+    - ./config.yaml:/app/config.yaml:ro
+  restart: unless-stopped
+
+services:
+  worker:
+    <<: *bot
+    command: ["python", "-m", "stockbot.scheduler"]
+
+  ui:
+    <<: *bot
+    command: ["streamlit", "run", "src/stockbot/ui/app.py", "--server.address=0.0.0.0",
+              "--browser.gatherUsageStats=false"]
+    ports: ["127.0.0.1:8501:8501"]
