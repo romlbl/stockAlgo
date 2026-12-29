@@ -5,6 +5,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
+from stockbot.agents.extract import main as extract
 from stockbot.db.models import Task
 from stockbot.db.session import make_engine
 from stockbot.logs import setup_logging
@@ -12,7 +13,7 @@ from stockbot.screening.run import main as screen
 from stockbot.sources.sec import main as collect
 
 log = logging.getLogger(__name__)
-HANDLERS = {"screen": screen, "collect": collect}
+HANDLERS = {"screen": screen, "collect": collect, "extract": extract}
 
 
 def enqueue(engine: Engine, kind: str) -> None:

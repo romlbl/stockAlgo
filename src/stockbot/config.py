@@ -17,6 +17,10 @@ class Config(BaseModel):
     crible_data_url: str
     min_dollar_volume: float = Field(ge=0)
     max_price_age_days: int = Field(gt=0)
+    ollama_url: str = "http://ollama:11434"
+    extract_model: str = "granite4.1:8b"
+    extract_max_docs: int = Field(default=20, gt=0)
+    extract_max_chunks: int = Field(default=8, gt=0)
 
 
 def load_config(path: str | Path = "config.yaml") -> Config:

@@ -57,3 +57,25 @@ class ScreenRun(Base):
     run_at: Mapped[datetime] = mapped_column(default=now)
     query: Mapped[str] = mapped_column(Text)
     tickers: Mapped[str] = mapped_column(Text)  # liste JSON
+
+
+class Fact(Base):
+    __tablename__ = "facts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    statement: Mapped[str] = mapped_column(Text)
+    quote: Mapped[str] = mapped_column(Text)
+
+
+class Extraction(Base):
+    """Un passage de l'extracteur sur un document, pour ne pas le relire."""
+    __tablename__ = "extractions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"), unique=True)
+    model: Mapped[str] = mapped_column(String(60))
+    done_at: Mapped[datetime] = mapped_column(default=now)
+    accepted: Mapped[int]
+    rejected: Mapped[int]
+    failed_chunks: Mapped[int]
+    seconds: Mapped[float]
