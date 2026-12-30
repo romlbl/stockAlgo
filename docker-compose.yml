@@ -13,7 +13,7 @@ x-bot: &bot
 services:
   worker:
     <<: *bot
-    command: ["python", "-m", "stockbot.scheduler"]
+    command: ["python", "-m", "stockbot.ondemand"]
 
   ui:
     <<: *bot
@@ -23,6 +23,7 @@ services:
 
   ollama:
     profiles: ["gpu"]
+    restart: unless-stopped
     image: ollama/ollama:latest
     volumes: ["ollama-models:/root/.ollama"]
     deploy:

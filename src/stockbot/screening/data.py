@@ -68,6 +68,12 @@ class CribleData:
         columns = [c[0] for c in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
+    def company(self, symbol: str, market: str) -> dict | None:
+        row = self.db.execute(
+            f"SELECT name, sector FROM read_parquet('{self.folder}/snapshot.parquet') "
+            f"WHERE symbol = ? AND country = ?", [symbol, market]).fetchone()
+        return {"name": row[0], "sector": row[1]} if row else None
+
     def scores(self, symbol: str) -> dict:
         cursor = self.db.execute(
             f"SELECT composite_rank, quality_rank, value_rank, momentum_rank, piotroski_f, "

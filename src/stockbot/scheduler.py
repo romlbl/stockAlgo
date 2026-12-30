@@ -30,10 +30,13 @@ def enqueue(engine: Engine, kind: str) -> None:
 def run_pending(engine: Engine, handlers: dict = HANDLERS) -> None:
     with Session(engine) as session:
         for task in session.scalars(select(Task).where(Task.status == "pending").order_by(Task.id)).all():
+            kind, _, argument = task.kind.partition(":")
+            if kind not in handlers:
+                continue  # tâche destinée à un autre processus
             task.status = "running"
             session.commit()
             try:
-                handlers[task.kind]()
+                handlers[kind](*([argument] if argument else []))
                 task.status = "done"
             except Exception as exc:  # une tâche en échec ne doit pas arrêter le worker
                 log.exception("Tâche %s en échec", task.kind)

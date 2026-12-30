@@ -74,7 +74,8 @@ def next_results(session: Session, company_id: int, today: date) -> str | None:
     return str(day)
 
 
-def analyze(config: Config, llm: Gemini, source: CribleData, engine: Engine) -> int:
+def analyze(config: Config, llm: Gemini, source: CribleData, engine: Engine,
+            company_id: int | None = None) -> int:
     with Session(engine) as session:
         today = now().replace(hour=0, minute=0, second=0, microsecond=0)
         left = config.analyses_per_day_max - session.scalar(
@@ -82,6 +83,8 @@ def analyze(config: Config, llm: Gemini, source: CribleData, engine: Engine) -> 
         companies = session.scalars(
             select(Company).join(WatchlistEntry, WatchlistEntry.company_id == Company.id)
             .where(WatchlistEntry.removed_at.is_(None))).all()
+        if company_id is not None:  # recherche demandée : hors liste et hors limite du jour
+            companies, left = [session.get(Company, company_id)], 1
         todo = []
         for company in companies:
             previous = session.scalar(select(Analysis).where(Analysis.company_id == company.id)

@@ -65,14 +65,15 @@ def is_supported(item: Item, source: str) -> bool:
             and numbers(item.statement) <= numbers(item.quote))  # aucun chiffre inventé
 
 
-def extract(config: Config, llm: Ollama, engine: Engine) -> int:
+def extract(config: Config, llm: Ollama, engine: Engine, company_id: int | None = None) -> int:
     with Session(engine) as session:
         watched = select(WatchlistEntry.company_id).where(WatchlistEntry.removed_at.is_(None))
         documents = session.scalars(
             select(Document)
-            .where(Document.company_id.in_(watched),
+            .where(Document.company_id.in_(watched) if company_id is None
+                   else Document.company_id == company_id,
                    Document.id.not_in(select(Extraction.document_id)))
-            .order_by(Document.published_at.desc()).limit(config.extract_max_docs)
+            .order_by(Document.published_at.desc()).limit(config.extract_max_docs if company_id is None else 8)
         ).all()
         if not documents:
             log.info("Aucun nouveau document à lire")

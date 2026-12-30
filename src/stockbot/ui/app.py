@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +12,8 @@ from stockbot.db.models import (
 from stockbot.db.session import make_engine
 from stockbot.scheduler import enqueue
 from stockbot.screening.data import CribleData
+from stockbot.signals.run import has_catalyst
+from stockbot.signals.timing import timing_problems
 from stockbot.ui.positions import render as portfolio
 
 VERDICTS = {"buy_candidate": "Achat possible", "watch": "À surveiller", "avoid": "À éviter"}
@@ -72,9 +74,57 @@ else:
 if to_sell:
     st.error(f"{to_sell} position(s) à vendre : voir l’onglet Portefeuille.")
 
-overview, chances, firms, wallet, performance, activity = st.tabs(
-    ["Vue d’ensemble", f"Opportunités ({len(signals)})", "Entreprises", "Portefeuille",
+overview, chances, firms, search, wallet, performance, activity = st.tabs(
+    ["Vue d’ensemble", f"Opportunités ({len(signals)})", "Entreprises", "Rechercher",
+     "Portefeuille",
      "Performance", "Activité"])
+
+def show_company(company) -> None:
+    ticker = company.ticker
+    try:
+        bars = CribleData(data_dir().parent / "crible").prices([ticker]).get(ticker, [])
+    except Exception:  # données crible absentes : la fiche reste utilisable
+        bars = []
+    if bars:
+        st.line_chart(pd.DataFrame(bars[-250:]).set_index("date")["close"])
+    analysis = latest.get(company.id)
+    if not analysis:
+        st.info("Pas encore d’analyse pour ce titre.")
+    else:
+        report = json.loads(analysis.report)
+        analyst = report["analyst"]
+        state = "Bloqué par la critique" if analysis.blocked else VERDICTS.get(analysis.verdict)
+        st.subheader(f"{state}, {analysis.probability:.0%}")
+        st.caption(f"Analyse du {analysis.created_at:%d/%m/%Y}, {analysis.model}")
+        st.write(clean(analyst["thesis"]))
+        positive, negative = st.columns(2)
+        positive.markdown("**Catalyseurs**")
+        for c in analyst["catalysts"]:
+            positive.markdown(clean(f"- {c['event']} ({c.get('expected_date') or 'sans date'})"))
+        negative.markdown("**Risques et objections**")
+        for text in analyst["risks"] + report["critic"]["objections"]:
+            negative.markdown(clean(f"- {text}"))
+    with st.expander("Faits et sources"):
+        table(select(Fact.category.label("catégorie"), Fact.statement.label("fait"),
+                     Fact.quote.label("citation"), Document.url.label("source"))
+              .join(Document).where(Document.company_id == company.id)
+              .order_by(Document.published_at.desc()).limit(100),
+              "Aucun fait extrait.",
+              column_config={"source": st.column_config.LinkColumn(display_text="ouvrir")})
+    if analysis:
+        problems = []
+        if analysis.verdict != "buy_candidate":
+            problems.append("avis non favorable")
+        if analysis.blocked:
+            problems.append("bloqué par la critique")
+        if not has_catalyst(report, date.today()):
+            problems.append("pas de catalyseur daté dans les 6 mois")
+        problems += timing_problems(bars)
+        if problems:
+            st.warning("Critères de signal non remplis : " + ", ".join(problems))
+        else:
+            st.success("Tous les critères de signal sont remplis.")
+
 
 with overview:
     analysed = [latest[c.id] for c in watched if c.id in latest]
@@ -120,38 +170,27 @@ with firms:
         st.info("Aucun titre suivi.")
     else:
         by_ticker = {c.ticker: c for c in watched}
-        ticker = st.selectbox("Entreprise", list(by_ticker))
-        company = by_ticker[ticker]
-        try:
-            bars = CribleData(data_dir().parent / "crible").prices([ticker]).get(ticker, [])
-        except Exception:  # données crible absentes : la fiche reste utilisable
-            bars = []
-        if bars:
-            st.line_chart(pd.DataFrame(bars[-250:]).set_index("date")["close"])
-        analysis = latest.get(company.id)
-        if not analysis:
-            st.info("Pas encore d’analyse pour ce titre.")
+        show_company(by_ticker[st.selectbox("Entreprise", list(by_ticker))])
+
+with search:
+    with st.form("search"):
+        wanted = st.text_input("Ticker d’une action américaine", placeholder="AAPL").strip().upper()
+        asked = st.form_submit_button("Analyser ce titre")
+    if asked and wanted:
+        enqueue(engine, f"research:{wanted[:12]}")
+        st.session_state["searched"] = wanted[:12]
+    searched = st.session_state.get("searched")
+    if searched:
+        task = rows(select(Task.status, Task.error).where(Task.kind == f"research:{searched}")
+                    .order_by(Task.id.desc()).limit(1))[0]
+        if task.status in ("pending", "running"):
+            st.info(f"{searched} : analyse en cours, compte quelques minutes.")
+            st.button("Actualiser")
+        elif task.status == "failed":
+            st.error(task.error)
         else:
-            report = json.loads(analysis.report)
-            analyst = report["analyst"]
-            state = "Bloqué par la critique" if analysis.blocked else VERDICTS.get(analysis.verdict)
-            st.subheader(f"{state}, {analysis.probability:.0%}")
-            st.caption(f"Analyse du {analysis.created_at:%d/%m/%Y}, {analysis.model}")
-            st.write(clean(analyst["thesis"]))
-            positive, negative = st.columns(2)
-            positive.markdown("**Catalyseurs**")
-            for c in analyst["catalysts"]:
-                positive.markdown(clean(f"- {c['event']} ({c.get('expected_date') or 'sans date'})"))
-            negative.markdown("**Risques et objections**")
-            for text in analyst["risks"] + report["critic"]["objections"]:
-                negative.markdown(clean(f"- {text}"))
-        with st.expander("Faits et sources"):
-            table(select(Fact.category.label("catégorie"), Fact.statement.label("fait"),
-                         Fact.quote.label("citation"), Document.url.label("source"))
-                  .join(Document).where(Document.company_id == company.id)
-                  .order_by(Document.published_at.desc()).limit(100),
-                  "Aucun fait extrait.",
-                  column_config={"source": st.column_config.LinkColumn(display_text="ouvrir")})
+            found = rows(select(Company.id, Company.ticker).where(Company.ticker == searched))
+            show_company(found[0])
 
 with wallet:
     portfolio(engine)

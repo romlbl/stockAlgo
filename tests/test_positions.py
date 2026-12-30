@@ -34,7 +34,7 @@ def test_stop_then_sale(tmp_path):
 def test_purchase_from_interface(tmp_path, monkeypatch):
     monkeypatch.setenv("STOCKBOT_DATA", str(tmp_path))
     app = AppTest.from_file("../src/stockbot/ui/app.py").run(timeout=30)
-    app.text_input[0].set_value("AAA")
+    next(t for t in app.text_input if t.label == "Ticker").set_value("AAA")
     app.number_input[0].set_value(2.0)
     app.number_input[1].set_value(100.0)
     next(b for b in app.button if b.label == "Enregistrer l’achat").click().run(timeout=30)
