@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -79,3 +79,59 @@ class Extraction(Base):
     rejected: Mapped[int]
     failed_chunks: Mapped[int]
     seconds: Mapped[float]
+
+
+class Analysis(Base):
+    """Jamais réécrite : chaque nouvelle analyse ajoute une ligne."""
+    __tablename__ = "analyses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    model: Mapped[str] = mapped_column(String(60))
+    prompt_version: Mapped[str] = mapped_column(String(10))
+    last_fact_id: Mapped[int]
+    verdict: Mapped[str] = mapped_column(String(15))
+    probability: Mapped[float]
+    blocked: Mapped[bool]
+    report: Mapped[str] = mapped_column(Text)  # JSON : analyste, critique, données fournies
+
+
+class Prediction(Base):
+    """Écrite une fois ; seul le résultat réel est complété à l'échéance."""
+    __tablename__ = "predictions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), unique=True)
+    made_on: Mapped[date]
+    due_on: Mapped[date]
+    probability: Mapped[float]
+    start_price: Mapped[float]
+    stock_return: Mapped[float | None]
+    benchmark_return: Mapped[float | None]
+
+
+class Signal(Base):
+    __tablename__ = "signals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(default=now)
+    status: Mapped[str] = mapped_column(String(10), default="nouveau")
+    price: Mapped[float]
+
+
+class Position(Base):
+    __tablename__ = "positions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"), index=True)
+    analysis_id: Mapped[int | None] = mapped_column(ForeignKey("analyses.id"))  # thèse à l'achat
+    opened_on: Mapped[date]
+    due_on: Mapped[date]
+    quantity: Mapped[float]
+    buy_price: Mapped[float]
+    stop_price: Mapped[float]
+    fees: Mapped[float] = mapped_column(default=0)  # achat puis vente cumulés
+    closed_on: Mapped[date | None]
+    sell_price: Mapped[float | None]
+    last_price: Mapped[float | None]
+    price_date: Mapped[date | None]
+    advice: Mapped[str | None] = mapped_column(Text)

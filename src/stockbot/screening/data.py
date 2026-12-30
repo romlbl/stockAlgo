@@ -5,6 +5,7 @@ import shutil
 import tarfile
 import tempfile
 import time
+from datetime import date
 from pathlib import Path, PurePosixPath
 
 import duckdb
@@ -66,6 +67,28 @@ class CribleData:
         )
         columns = [c[0] for c in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def scores(self, symbol: str) -> dict:
+        cursor = self.db.execute(
+            f"SELECT composite_rank, quality_rank, value_rank, momentum_rank, piotroski_f, "
+            f"zmijewski_score FROM read_parquet('{self.folder}/snapshot.parquet') WHERE symbol = ?",
+            [symbol],
+        )
+        row = cursor.fetchone()
+        return dict(zip([c[0] for c in cursor.description], row)) if row else {}
+
+    def median_return(self, market: str, start: date, end: date) -> float | None:
+        """Référence : performance médiane des actions du marché notées par crible."""
+        row = self.db.execute(
+            f"WITH u AS (SELECT symbol FROM read_parquet('{self.folder}/snapshot.parquet') "
+            f"WHERE country = ? AND main_listing AND composite_rank IS NOT NULL), "
+            f"p AS (SELECT symbol, arg_max(close, date) FILTER (WHERE date <= ?) a, "
+            f"arg_max(close, date) FILTER (WHERE date <= ?) b "
+            f"FROM read_parquet('{self.folder}/prices-*.parquet') JOIN u USING (symbol) GROUP BY symbol) "
+            f"SELECT median(b / a - 1) FROM p WHERE a > 0 AND b > 0",
+            [market, start, end],
+        ).fetchone()
+        return None if row[0] is None else float(row[0])
 
     def prices(self, symbols: list[str]) -> dict[str, list[dict]]:
         rows = self.db.execute(

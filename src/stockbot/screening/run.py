@@ -9,6 +9,7 @@ from stockbot.config import Config, data_dir, load_config
 from stockbot.db.models import Company, ScreenRun, WatchlistEntry, now
 from stockbot.db.session import make_engine
 from stockbot.logs import setup_logging
+from stockbot.portfolio.positions import held_ids
 from stockbot.screening.data import CribleData, refresh
 from stockbot.screening.filters import is_liquid
 
@@ -47,8 +48,10 @@ def run_screen(config: Config, source: CribleData, engine: Engine, today: date) 
                 session.add(company)
                 session.flush()
             session.add(WatchlistEntry(company_id=company.id))
+        held = held_ids(session)
         for entry in active.values():
-            entry.removed_at = now()
+            if entry.company_id not in held:  # un titre détenu reste suivi
+                entry.removed_at = now()
         tickers = [row["symbol"] for row in kept]
         session.add(ScreenRun(query=query, tickers=json.dumps(tickers)))
     return tickers

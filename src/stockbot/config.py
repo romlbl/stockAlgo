@@ -17,6 +17,9 @@ class Config(BaseModel):
     crible_data_url: str
     min_dollar_volume: float = Field(ge=0)
     max_price_age_days: int = Field(gt=0)
+    gemini_model: str = "gemini-helium"
+    gemini_fallbacks: list[str] = ["gemini-3.8-flash", "gemini-3.5-flash-lite",
+                                   "gemini-3.1-flash-lite"]
     ollama_url: str = "http://ollama:11434"
     extract_model: str = "granite4.1:8b"
     extract_max_docs: int = Field(default=20, gt=0)
