@@ -8,7 +8,7 @@ from stockbot.portfolio.positions import buy, sell
 
 
 def render(engine: Engine) -> None:
-    st.header("Portefeuille")
+    st.header("Positions")
     with engine.connect() as connection:
         rows = connection.execute(
             select(Position, Company.ticker).join(Company, Company.id == Position.company_id)

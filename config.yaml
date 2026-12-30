@@ -2,7 +2,7 @@ market: US
 benchmark: URTH        # ETF utilisé comme proxy du MSCI World
 monthly_budget_eur: 0
 watchlist_max: 20
-analyses_per_day_max: 5
+analyses_per_day_max: 15
 screen_filter: >-
   composite_rank >= 70 AND piotroski_f >= 6 AND zmijewski_score < 0
 crible_data_url: https://github.com/maxgfr/crible/releases/download/data-latest/site-data.tar.gz

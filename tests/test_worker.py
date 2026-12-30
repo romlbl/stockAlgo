@@ -27,5 +27,5 @@ def test_interface_loads(tmp_path, monkeypatch):
     monkeypatch.setenv("STOCKBOT_DATA", str(tmp_path))
     app = AppTest.from_file("../src/stockbot/ui/app.py").run(timeout=30)
     assert not app.exception
-    app.button[0].click().run(timeout=30)
+    next(b for b in app.button if b.label == "Lancer le crible").click().run(timeout=30)
     assert not app.exception and app.success
